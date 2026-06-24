@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outing Budget Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e5e5e2;
+    --border-soft: #ededea;
+    --text: #1a1a18;
+    --text-2: #5c5c57;
+    --text-3: #9b9b94;
+    --accent: #1D9E75;
+    --accent-soft: #eaf5f0;
+    --amber: #BA7517;
+    --amber-soft: #fef3e2;
+    --blue: #2870BD;
+    --purple: #6E5EE0;
+    --red: #C94A2B;
+    --radius: 8px;
+    --radius-sm: 5px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  .page-header { margin-bottom: 32px; }
+  .page-emoji { font-size: 36px; margin-bottom: 10px; }
+  .page-title { font-size: 28px; font-weight: 600; letter-spacing: -.4px; margin-bottom: 4px; }
+  .page-sub { font-size: 14px; color: var(--text-2); }
+
+  /* Summary strip */
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 28px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-label { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; }
+  .metric-value { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 500; color: var(--text); }
+  .metric-value.green { color: var(--accent); }
+
+  /* Bars */
+  .bars { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 28px; }
+  .bars-title { font-size: 12px; font-weight: 500; color: var(--text-2); margin-bottom: 12px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-label { font-size: 12px; color: var(--text-2); width: 100px; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 5px; background: var(--border-soft); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+  .bar-amt { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-2); width: 70px; text-align: right; flex-shrink: 0; }
+
+  /* Section */
+  .section-label { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; margin: 28px 0 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 10px; }
+
+  /* Fields */
+  .field-grid { display: grid; gap: 12px; }
+  .field-grid.col2 { grid-template-columns: 1fr 1fr; }
+  .field-grid.col3 { grid-template-columns: 1fr 1fr 1fr; }
+  .field-grid.col4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--text-2); font-weight: 500; }
+  .field input, .field select {
+    padding: 7px 10px; font-size: 13px; font-family: 'Inter', sans-serif;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); outline: none; width: 100%;
+    transition: border-color .15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field input.mono { font-family: 'JetBrains Mono', monospace; }
+  .dollar-wrap { position: relative; }
+  .dollar-wrap::before { content: '$'; position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-3); pointer-events: none; font-family: 'JetBrains Mono', monospace; }
+  .dollar-wrap input { padding-left: 22px; font-family: 'JetBrains Mono', monospace; }
+
+  .per-person-note { font-size: 12px; color: var(--text-3); text-align: right; margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border-soft); margin: 14px 0; }
+
+  /* Meal sub-sections */
+  .meal-section { margin-bottom: 14px; }
+  .meal-section:last-child { margin-bottom: 0; }
+  .meal-title { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .meal-title span { font-size: 15px; }
+
+  /* Activity / line item rows */
+  .line-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .line-row { display: grid; gap: 8px; align-items: center; }
+  .line-row.meal-row { grid-template-columns: 1fr 110px 28px; }
+  .line-row.act-row { grid-template-columns: 1fr 110px 120px 28px; }
+  .line-row input, .line-row select {
+    padding: 6px 10px; font-size: 13px; font-family: 'Inter', sans-serif;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .line-row .dollar-input { position: relative; }
+  .line-row .dollar-input::before { content: '$'; position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-3); font-family: 'JetBrains Mono', monospace; pointer-events: none; }
+  .line-row .dollar-input input { padding-left: 20px; font-family: 'JetBrains Mono', monospace; width: 100%; }
+  .line-row select { font-size: 12px; }
+  .btn-remove { background: none; border: none; cursor: pointer; color: var(--text-3); font-size: 16px; line-height: 1; padding: 4px; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+  .btn-remove:hover { color: var(--red); background: #fdf0ed; }
+  .btn-add { background: none; border: 1px dashed var(--border); border-radius: var(--radius-sm); cursor: pointer; color: var(--text-3); padding: 6px 12px; font-size: 12px; font-family: 'Inter', sans-serif; display: flex; align-items: center; gap: 5px; transition: all .15s; }
+  .btn-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+  /* Notes */
+  textarea { width: 100%; padding: 10px 12px; font-size: 13px; font-family: 'Inter', sans-serif; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); resize: vertical; min-height: 80px; outline: none; line-height: 1.6; }
+  textarea:focus { border-color: var(--accent); }
+
+  /* Footer buttons */
+  .footer-btns { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+  .btn-outline { display: flex; align-items: center; gap: 7px; padding: 9px 16px; font-size: 13px; font-family: 'Inter', sans-serif; font-weight: 500; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; background: var(--surface); color: var(--text); transition: all .15s; }
+  .btn-outline:hover { border-color: var(--text-2); }
+  .btn-filled { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-filled:hover { background: #178a65; border-color: #178a65; }
+
+  @media (max-width: 600px) {
+    .field-grid.col4 { grid-template-columns: 1fr 1fr; }
+    .field-grid.col3 { grid-template-columns: 1fr 1fr; }
+    .line-row.act-row { grid-template-columns: 1fr 90px 28px; }
+    .act-type-select { display: none; }
+    .summary { grid-template-columns: 1fr 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="page-header">
+    <div class="page-emoji">🗺️</div>
+    <div class="page-title">Outing budget planner</div>
+    <div class="page-sub">Track all costs and split by person</div>
+  </div>
+
+  <div class="summary">
+    <div class="metric"><div class="metric-label">Total cost</div><div class="metric-value" id="s-total">$0</div></div>
+    <div class="metric"><div class="metric-label">Per person</div><div class="metric-value green" id="s-pp">$0</div></div>
+    <div class="metric"><div class="metric-label">Lodging</div><div class="metric-value" id="s-lodging">$0</div></div>
+    <div class="metric"><div class="metric-label">Food & bev</div><div class="metric-value" id="s-food">$0</div></div>
+    <div class="metric"><div class="metric-label">Activities</div><div class="metric-value" id="s-act">$0</div></div>
+    <div class="metric"><div class="metric-label">Transport</div><div class="metric-value" id="s-trans">$0</div></div>
+    <div class="metric"><div class="metric-label">Other</div><div class="metric-value" id="s-other">$0</div></div>
+  </div>
+
+  <div class="bars" id="bars-container" style="display:none">
+    <div class="bars-title">Cost breakdown</div>
+    <div id="bars"></div>
+  </div>
+
+  <div class="section-label">Trip details</div>
+  <div class="card">
+    <div class="field-grid col4" style="margin-bottom:12px">
+      <div class="field"><label>Trip name</label><input type="text" id="trip-name" placeholder="Weekend retreat" oninput="recalc()"></div>
+      <div class="field"><label>Destination</label><input type="text" id="trip-dest" placeholder="Lake Tahoe, CA" oninput="recalc()"></div>
+      <div class="field"><label>Start date</label><input type="date" id="trip-start" oninput="recalc()"></div>
+      <div class="field"><label>End date</label><input type="date" id="trip-end" oninput="recalc()"></div>
+    </div>
+    <div class="field-grid col2">
+      <div class="field"><label>Number of people</label><input type="number" id="num-people" min="1" value="4" oninput="recalc()"></div>
+      <div class="field"><label>Number of nights</label><input type="number" id="num-nights" min="0" value="2" oninput="recalc()"></div>
+    </div>
+  </div>
+
+  <div class="section-label">People</div>
+  <div class="card">
+    <div class="line-rows" id="people-rows"></div>
+    <button class="btn-add" onclick="addPerson()">+ Add person</button>
+  </div>
+
+  <div class="section-label">Lodging</div>
+  <div class="card">
+    <div class="field-grid col4">
+      <div class="field"><label>Property name</label><input type="text" id="prop-name" placeholder="Airbnb / Hotel" oninput="recalc()"></div>
+      <div class="field"><label>Cost per night</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="cost-night" oninput="recalc()"></div></div>
+      <div class="field"><label>Rooms</label><input type="number" id="num-rooms" min="1" value="1" oninput="recalc()"></div>
+      <div class="field"><label>Cleaning / fees</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="clean-fee" oninput="recalc()"></div></div>
+    </div>
+    <div class="per-person-note" id="lodging-pp-note"></div>
+  </div>
+
+  <div class="section-label">Food & beverages</div>
+  <div class="card">
+    <div class="meal-section">
+      <div class="meal-title"><span>☀️</span> Breakfast</div>
+      <div class="line-rows" id="breakfast-rows"></div>
+      <button class="btn-add" onclick="addRow('breakfast')">+ Add item</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🥗</span> Lunch</div>
+      <div class="line-rows" id="lunch-rows"></div>
+      <button class="btn-add" onclick="addRow('lunch')">+ Add item</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🍽️</span> Dinner</div>
+      <div class="line-rows" id="dinner-rows"></div>
+      <button class="btn-add" onclick="addRow('dinner')">+ Add item</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🍺</span> Drinks & snacks</div>
+      <div class="line-rows" id="drinks-rows"></div>
+      <button class="btn-add" onclick="addRow('drinks')">+ Add item</button>
+    </div>
+  </div>
+
+  <div class="section-label">Activities</div>
+  <div class="card">
+    <div class="meal-section">
+      <div class="meal-title"><span>🎯</span> Activity costs</div>
+      <div class="line-rows" id="activity-rows"></div>
+      <button class="btn-add" onclick="addActivity()">+ Add activity</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🎒</span> Supplies & rental fees</div>
+      <div class="line-rows" id="supplies-rows"></div>
+      <button class="btn-add" onclick="addSupply()">+ Add item</button>
+    </div>
+  </div>
+
+  <div class="section-label">Transportation</div>
+  <div class="card">
+    <div class="meal-section">
+      <div class="meal-title"><span>✈️</span> Flights</div>
+      <div class="line-rows" id="flight-rows"></div>
+      <button class="btn-add" onclick="addFlight()">+ Add flight</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🚗</span> Car rentals</div>
+      <div class="line-rows" id="carrental-rows"></div>
+      <button class="btn-add" onclick="addCarRental()">+ Add rental</button>
+    </div>
+    <hr class="divider">
+    <div class="meal-section">
+      <div class="meal-title"><span>🛣️</span> Mileage</div>
+      <div class="field-grid col3" style="margin-bottom:8px">
+        <div class="field"><label>Total miles driven</label><input type="number" min="0" value="0" id="t-miles" oninput="recalc()"></div>
+        <div class="field"><label>Rate (¢/mile)</label><input type="number" min="0" step="0.1" value="67" id="t-rate" oninput="recalc()"></div>
+        <div class="field"><label>Mileage cost</label><div class="dollar-wrap"><input type="number" id="t-mileage-cost" readonly style="background:var(--border-soft);color:var(--text-2);cursor:default"></div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text-3)">IRS standard rate 2025: 67¢/mile. Adjust as needed.</div>
+    </div>
+    <hr class="divider">
+    <div class="meal-section" style="margin-bottom:0">
+      <div class="meal-title"><span>⛽</span> Gas & other</div>
+      <div class="field-grid col2">
+        <div class="field"><label>Gas / fuel</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="t-gas" oninput="recalc()"></div></div>
+        <div class="field"><label>Tolls & parking</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="t-tolls" oninput="recalc()"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Other costs</div>
+  <div class="card">
+    <div class="field-grid col2">
+      <div class="field"><label>Miscellaneous</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="o-misc" oninput="recalc()"></div></div>
+      <div class="field"><label>Buffer / contingency</label><div class="dollar-wrap"><input type="number" min="0" value="0" id="o-buffer" oninput="recalc()"></div></div>
+    </div>
+  </div>
+
+  <div class="section-label">Notes</div>
+  <div class="card">
+    <textarea id="trip-notes" placeholder="Booking links, packing list, reminders..."></textarea>
+  </div>
+
+  <div class="footer-btns">
+    <button class="btn-outline btn-filled" onclick="exportTxt()">⬇ Export summary (.txt)</button>
+    <button class="btn-outline" onclick="clearAll()">↺ Clear all</button>
+  </div>
+
+</div>
+
+<script>
+const meals = { breakfast: [], lunch: [], dinner: [], drinks: [] };
+const activities = [];
+const supplies = [];
+const people = [];
+
+function addPerson(name = '') {
+  people.push({ name });
+  renderPeople();
+}
+
+function renderPeople() {
+  const c = document.getElementById('people-rows');
+  c.innerHTML = '';
+  people.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row meal-row';
+    d.style.gridTemplateColumns = '1fr 28px';
+    d.innerHTML = `
+      <input type="text" placeholder="Name" value="${escHtml(p.name)}" oninput="people[${i}].name=this.value">
+      <button class="btn-remove" onclick="people.splice(${i},1);renderPeople()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function fmt(n) {
+  return '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function gv(id) { return parseFloat(document.getElementById(id)?.value) || 0; }
+
+function addRow(type, name = '', cost = 0) {
+  meals[type].push({ name, cost });
+  renderRows(type);
+  recalc();
+}
+
+function renderRows(type) {
+  const c = document.getElementById(type + '-rows');
+  c.innerHTML = '';
+  meals[type].forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row meal-row';
+    d.innerHTML = `
+      <input type="text" placeholder="Description" value="${escHtml(row.name)}" oninput="meals['${type}'][${i}].name=this.value">
+      <div class="dollar-input"><input type="number" min="0" placeholder="0.00" value="${row.cost || ''}" oninput="meals['${type}'][${i}].cost=parseFloat(this.value)||0;recalc()"></div>
+      <button class="btn-remove" onclick="meals['${type}'].splice(${i},1);renderRows('${type}');recalc()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function addActivity(name = '', cost = 0, pp = false) {
+  activities.push({ name, cost, pp });
+  renderActivities();
+  recalc();
+}
+
+function renderActivities() {
+  const c = document.getElementById('activity-rows');
+  c.innerHTML = '';
+  activities.forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row act-row';
+    d.innerHTML = `
+      <input type="text" placeholder="Activity name" value="${escHtml(row.name)}" oninput="activities[${i}].name=this.value">
+      <div class="dollar-input"><input type="number" min="0" placeholder="0.00" value="${row.cost || ''}" oninput="activities[${i}].cost=parseFloat(this.value)||0;recalc()"></div>
+      <select class="act-type-select" onchange="activities[${i}].pp=this.value==='pp';recalc()">
+        <option value="total" ${!row.pp ? 'selected' : ''}>Total cost</option>
+        <option value="pp" ${row.pp ? 'selected' : ''}>Per person</option>
+      </select>
+      <button class="btn-remove" onclick="activities.splice(${i},1);renderActivities();recalc()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function addSupply(name = '', cost = 0) {
+  supplies.push({ name, cost });
+  renderSupplies();
+  recalc();
+}
+
+function renderSupplies() {
+  const c = document.getElementById('supplies-rows');
+  c.innerHTML = '';
+  supplies.forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row meal-row';
+    d.innerHTML = `
+      <input type="text" placeholder="Item / rental description" value="${escHtml(row.name)}" oninput="supplies[${i}].name=this.value">
+      <div class="dollar-input"><input type="number" min="0" placeholder="0.00" value="${row.cost || ''}" oninput="supplies[${i}].cost=parseFloat(this.value)||0;recalc()"></div>
+      <button class="btn-remove" onclick="supplies.splice(${i},1);renderSupplies();recalc()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function escHtml(s) { return (s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+const flights = [];
+const carRentals = [];
+
+function addFlight(desc = '', cost = 0) {
+  flights.push({ desc, cost });
+  renderFlights();
+  recalc();
+}
+
+function renderFlights() {
+  const c = document.getElementById('flight-rows');
+  c.innerHTML = '';
+  flights.forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row meal-row';
+    d.style.gridTemplateColumns = '1fr 110px 28px';
+    d.innerHTML = `
+      <input type="text" placeholder="e.g. JFK → LAX (round trip)" value="${escHtml(row.desc)}" oninput="flights[${i}].desc=this.value">
+      <div class="dollar-input"><input type="number" min="0" placeholder="0.00" value="${row.cost||''}" oninput="flights[${i}].cost=parseFloat(this.value)||0;recalc()"></div>
+      <button class="btn-remove" onclick="flights.splice(${i},1);renderFlights();recalc()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function addCarRental(desc = '', cost = 0, days = 0) {
+  carRentals.push({ desc, cost, days });
+  renderCarRentals();
+  recalc();
+}
+
+function renderCarRentals() {
+  const c = document.getElementById('carrental-rows');
+  c.innerHTML = '';
+  carRentals.forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'line-row';
+    d.style.gridTemplateColumns = '1fr 90px 80px 28px';
+    d.style.gap = '8px';
+    d.style.alignItems = 'center';
+    d.innerHTML = `
+      <input type="text" placeholder="e.g. Hertz midsize" value="${escHtml(row.desc)}" oninput="carRentals[${i}].desc=this.value" style="padding:6px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);outline:none">
+      <div class="dollar-input"><input type="number" min="0" placeholder="$/day" value="${row.cost||''}" oninput="carRentals[${i}].cost=parseFloat(this.value)||0;recalc()" style="width:100%"></div>
+      <input type="number" min="0" placeholder="days" value="${row.days||''}" oninput="carRentals[${i}].days=parseFloat(this.value)||0;recalc()" style="padding:6px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);outline:none;font-family:'JetBrains Mono',monospace">
+      <button class="btn-remove" onclick="carRentals.splice(${i},1);renderCarRentals();recalc()" aria-label="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function recalc() {
+  const numPeople = Math.max(1, gv('num-people'));
+  const nights = gv('num-nights');
+  const rooms = Math.max(1, gv('num-rooms'));
+
+  const lodging = gv('cost-night') * nights * rooms + gv('clean-fee');
+  const note = document.getElementById('lodging-pp-note');
+  note.textContent = lodging > 0 ? `${fmt(lodging / numPeople)} per person · ${fmt(lodging)} total` : '';
+
+  const foodTotal = Object.values(meals).flat().reduce((s, r) => s + (r.cost || 0), 0);
+  const actTotal = activities.reduce((s, r) => s + (r.pp ? (r.cost || 0) * numPeople : (r.cost || 0)), 0)
+    + supplies.reduce((s, r) => s + (r.cost || 0), 0);
+  const flightTotal = flights.reduce((s, r) => s + (r.cost || 0), 0);
+  const carRentalTotal = carRentals.reduce((s, r) => s + (r.cost || 0) * (r.days || 0), 0);
+  const miles = gv('t-miles');
+  const rate = gv('t-rate');
+  const mileageCost = miles * rate / 100;
+  const mileageEl = document.getElementById('t-mileage-cost');
+  if (mileageEl) mileageEl.value = mileageCost.toFixed(2);
+  const transport = flightTotal + carRentalTotal + mileageCost + gv('t-gas') + gv('t-tolls');
+  const other = gv('o-misc') + gv('o-buffer');
+  const total = lodging + foodTotal + actTotal + transport + other;
+  const pp = total / numPeople;
+
+  document.getElementById('s-total').textContent = fmt(total);
+  document.getElementById('s-pp').textContent = fmt(pp);
+  document.getElementById('s-lodging').textContent = fmt(lodging);
+  document.getElementById('s-food').textContent = fmt(foodTotal);
+  document.getElementById('s-act').textContent = fmt(actTotal);
+  document.getElementById('s-trans').textContent = fmt(transport);
+  document.getElementById('s-other').textContent = fmt(other);
+
+  const cats = [
+    { label: 'Lodging', val: lodging, color: '#1D9E75' },
+    { label: 'Food & bev', val: foodTotal, color: '#2870BD' },
+    { label: 'Activities', val: actTotal, color: '#6E5EE0' },
+    { label: 'Transport', val: transport, color: '#EF9F27' },
+    { label: 'Other', val: other, color: '#C94A2B' },
+  ];
+  const barsEl = document.getElementById('bars');
+  const barsContainer = document.getElementById('bars-container');
+  if (total > 0) {
+    barsContainer.style.display = '';
+    barsEl.innerHTML = cats.map(c => `
+      <div class="bar-row">
+        <span class="bar-label">${c.label}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(c.val / total * 100).toFixed(1)}%;background:${c.color}"></div></div>
+        <span class="bar-amt">${fmt(c.val)}</span>
+      </div>`).join('');
+  } else {
+    barsContainer.style.display = 'none';
+  }
+}
+
+function exportTxt() {
+  const numPeople = Math.max(1, gv('num-people'));
+  const name = document.getElementById('trip-name').value || 'Trip';
+  const dest = document.getElementById('trip-dest').value;
+  const start = document.getElementById('trip-start').value;
+  const end = document.getElementById('trip-end').value;
+  const total = document.getElementById('s-total').textContent;
+  const pp = document.getElementById('s-pp').textContent;
+
+  const lines = [
+    `OUTING BUDGET SUMMARY`,
+    `=====================`,
+    `Trip:        ${name}${dest ? ' — ' + dest : ''}`,
+    start ? `Dates:       ${start} → ${end}` : '',
+    `People:      ${numPeople}`,
+    ``,
+    `TOTALS`,
+    `------`,
+    `Grand total:  ${total}`,
+    `Per person:   ${pp}`,
+    `  Lodging:   ${document.getElementById('s-lodging').textContent}`,
+    `  Food & bev:${document.getElementById('s-food').textContent}`,
+    `  Activities:${document.getElementById('s-act').textContent}`,
+    `  Transport: ${document.getElementById('s-trans').textContent}`,
+    `  Other:     ${document.getElementById('s-other').textContent}`,
+    ``,
+    `FOOD BREAKDOWN`,
+    `--------------`,
+  ];
+  ['breakfast','lunch','dinner','drinks'].forEach(type => {
+    const rows = meals[type].filter(r => r.name || r.cost);
+    if (rows.length) {
+      lines.push(`  ${type.charAt(0).toUpperCase()+type.slice(1)}`);
+      rows.forEach(r => lines.push(`    ${r.name || '—'}:  ${fmt(r.cost || 0)}`));
+    }
+  });
+  if (people.length) {
+    lines.push('', 'ATTENDEES', '---------');
+    people.forEach((p, i) => lines.push(`  ${i + 1}. ${p.name || '—'}`));
+  }
+  const acts = activities.filter(r => r.name || r.cost);
+  if (acts.length) {
+    lines.push('', 'ACTIVITIES', '----------');
+    acts.forEach(r => lines.push(`  ${r.name || '—'}:  ${fmt(r.cost || 0)} ${r.pp ? '(per person)' : '(total)'}`));
+  }
+  const sups = supplies.filter(r => r.name || r.cost);
+  if (sups.length) {
+    lines.push('', 'SUPPLIES & RENTALS', '------------------');
+    sups.forEach(r => lines.push(`  ${r.name || '—'}:  ${fmt(r.cost || 0)}`));
+  }
+  const flts = flights.filter(r => r.desc || r.cost);
+  const cars = carRentals.filter(r => r.desc || r.cost);
+  const miles = gv('t-miles');
+  if (flts.length || cars.length || miles > 0 || gv('t-gas') || gv('t-tolls')) {
+    lines.push('', 'TRANSPORTATION', '--------------');
+    if (flts.length) { lines.push('  Flights:'); flts.forEach(r => lines.push(`    ${r.desc || '—'}:  ${fmt(r.cost || 0)}`)); }
+    if (cars.length) { lines.push('  Car Rentals:'); cars.forEach(r => lines.push(`    ${r.desc || '—'}:  ${fmt(r.cost || 0)}/day × ${r.days || 0} days = ${fmt((r.cost||0)*(r.days||0))}`)); }
+    if (miles > 0) lines.push(`  Mileage:  ${miles} mi @ ${gv('t-rate')}¢ = ${fmt(miles * gv('t-rate') / 100)}`);
+    if (gv('t-gas')) lines.push(`  Gas/fuel:  ${fmt(gv('t-gas'))}`);
+    if (gv('t-tolls')) lines.push(`  Tolls & parking:  ${fmt(gv('t-tolls'))}`);
+  }
+  const notes = document.getElementById('trip-notes').value;
+  if (notes) lines.push('', 'NOTES', '-----', notes);
+
+  const blob = new Blob([lines.filter(l => l !== undefined).join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (name.replace(/\s+/g, '_') + '_budget.txt');
+  a.click();
+}
+
+function clearAll() {
+  if (!confirm('Clear all data?')) return;
+  ['breakfast','lunch','dinner','drinks'].forEach(t => { meals[t] = []; renderRows(t); });
+  activities.length = 0; renderActivities();
+  supplies.length = 0; renderSupplies();
+  people.length = 0; renderPeople();
+  ['trip-name','trip-dest','trip-start','trip-end','prop-name','trip-notes'].forEach(id => document.getElementById(id).value = '');
+  ['num-people','num-nights','num-rooms'].forEach(id => document.getElementById(id).value = id==='num-people'?4:id==='num-nights'?2:1);
+  flights.length = 0; renderFlights();
+  carRentals.length = 0; renderCarRentals();
+  ['cost-night','clean-fee','t-gas','t-tolls','t-miles','t-rate','o-misc','o-buffer'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = id === 't-rate' ? 67 : 0;
+  });
+  recalc();
+}
+
+// Init with starter rows
+addRow('breakfast', '', 0);
+addRow('lunch', '', 0);
+addRow('dinner', '', 0);
+addActivity('', 0, false);
+recalc();
+</script>
+</body>
+</html>
